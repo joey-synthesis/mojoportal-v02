@@ -5,53 +5,24 @@ using mojoPortal.Data.EFCore.Entities;
 namespace mojoPortal.Data.EFCore.Configurations;
 
 /// <summary>
-/// Entity configuration for CommentEntity mapping to mp_Comments table
+/// Entity Framework Core Fluent API configuration for CommentEntity.
+/// Maps to the existing mp_Comments table with all constraints, relationships, and indexes.
 /// </summary>
 public class CommentEntityConfiguration : IEntityTypeConfiguration<CommentEntity>
 {
     public void Configure(EntityTypeBuilder<CommentEntity> builder)
     {
-        // Table mapping
+        // Table mapping to existing mp_Comments table
         builder.ToTable("mp_Comments");
 
-        // Primary key
+        // Primary key configuration
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id)
             .HasColumnName("Guid")
             .IsRequired()
-            .ValueGeneratedOnAdd();
+            .ValueGeneratedOnAdd(); // Guid auto-generation
 
-        // String properties with length constraints
-        builder.Property(e => e.Title)
-            .HasColumnName("Title")
-            .HasMaxLength(255)
-            .IsRequired(false);
-
-        builder.Property(e => e.UserComment)
-            .HasColumnName("UserComment")
-            .IsRequired(false);
-
-        builder.Property(e => e.UserName)
-            .HasColumnName("UserName")
-            .HasMaxLength(50)
-            .IsRequired(false);
-
-        builder.Property(e => e.UserEmail)
-            .HasColumnName("UserEmail")
-            .HasMaxLength(100)
-            .IsRequired(false);
-
-        builder.Property(e => e.UserUrl)
-            .HasColumnName("UserUrl")
-            .HasMaxLength(255)
-            .IsRequired(false);
-
-        builder.Property(e => e.UserIp)
-            .HasColumnName("UserIp")
-            .HasMaxLength(50)
-            .IsRequired(false);
-
-        // Guid properties
+        // Guid columns - all required except ModeratedBy
         builder.Property(e => e.ParentGuid)
             .HasColumnName("ParentGuid")
             .IsRequired();
@@ -76,7 +47,40 @@ public class CommentEntityConfiguration : IEntityTypeConfiguration<CommentEntity
             .HasColumnName("UserGuid")
             .IsRequired();
 
+        // String properties with length constraints
+        builder.Property(e => e.Title)
+            .HasColumnName("Title")
+            .HasMaxLength(255)
+            .IsRequired(false); // Optional field
+
+        builder.Property(e => e.UserComment)
+            .HasColumnName("UserComment")
+            .IsRequired(false); // Optional field, unlimited length
+
+        builder.Property(e => e.UserName)
+            .HasColumnName("UserName")
+            .HasMaxLength(50)
+            .IsRequired(false); // Optional field
+
+        builder.Property(e => e.UserEmail)
+            .HasColumnName("UserEmail")
+            .HasMaxLength(100)
+            .IsRequired(false); // Optional field
+
+        builder.Property(e => e.UserUrl)
+            .HasColumnName("UserUrl")
+            .HasMaxLength(255)
+            .IsRequired(false); // Optional field
+
+        builder.Property(e => e.UserIp)
+            .HasColumnName("UserIp")
+            .HasMaxLength(50)
+            .IsRequired(false); // Optional field
+
         // DateTime properties with default values
+        // Note: Database-specific defaults will be applied in migrations
+        // SQLite uses: CURRENT_TIMESTAMP
+        // SQL Server uses: GETUTCDATE()
         builder.Property(e => e.CreatedUtc)
             .HasColumnName("CreatedUtc")
             .IsRequired()
@@ -91,34 +95,48 @@ public class CommentEntityConfiguration : IEntityTypeConfiguration<CommentEntity
         builder.Property(e => e.ModerationStatus)
             .HasColumnName("ModerationStatus")
             .IsRequired()
-            .HasDefaultValue((byte)1);
+            .HasDefaultValue((byte)1) // Default: Approved
+            .ValueGeneratedOnAdd(); // Ensures EF Core uses database-generated value
 
         builder.Property(e => e.ModeratedBy)
             .HasColumnName("ModeratedBy")
-            .IsRequired(false);
+            .IsRequired(false); // Nullable Guid
 
         builder.Property(e => e.ModerationReason)
             .HasColumnName("ModerationReason")
             .HasMaxLength(255)
-            .IsRequired(false);
+            .IsRequired(false); // Optional field
 
-        // Self-referencing relationship for hierarchical comments
+        // Self-referencing relationship: Parent-Children hierarchy
         builder.HasOne(e => e.Parent)
             .WithMany(e => e.Children)
             .HasForeignKey(e => e.ParentGuid)
-            .OnDelete(DeleteBehavior.Restrict);
+            .HasPrincipalKey(e => e.Id)
+            .OnDelete(DeleteBehavior.Restrict); // Prevent cascade delete, handle manually
 
-        // Indexes for performance
+        // Performance indexes
+        // Index on ContentGuid for retrieving all comments for a specific content item
         builder.HasIndex(e => e.ContentGuid)
             .HasDatabaseName("IX_mp_Comments_ContentGuid");
 
+        // Index on SiteGuid for site-level operations
         builder.HasIndex(e => e.SiteGuid)
             .HasDatabaseName("IX_mp_Comments_SiteGuid");
 
+        // Index on ParentGuid for hierarchical queries
         builder.HasIndex(e => e.ParentGuid)
             .HasDatabaseName("IX_mp_Comments_ParentGuid");
 
+        // Index on CreatedUtc for date-based queries and sorting
         builder.HasIndex(e => e.CreatedUtc)
             .HasDatabaseName("IX_mp_Comments_CreatedUtc");
+
+        // Composite index for common query pattern: content + moderation status + date
+        builder.HasIndex(e => new { e.ContentGuid, e.ModerationStatus, e.CreatedUtc })
+            .HasDatabaseName("IX_mp_Comments_Content_Status_Date");
+
+        // Composite index for parent hierarchy queries
+        builder.HasIndex(e => new { e.ParentGuid, e.CreatedUtc })
+            .HasDatabaseName("IX_mp_Comments_Parent_Date");
     }
 }

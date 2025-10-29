@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using mojoPortal.Data.EFCore;
+using mojoPortal.Data.EFCore.Context;
 
 namespace mojoPortal.Data.EFCore.Tests.Fixtures;
 

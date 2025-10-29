@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using Microsoft.EntityFrameworkCore;
-using mojoPortal.Data.EFCore;
+using mojoPortal.Data.EFCore.Context;
 using mojoPortal.Data.EFCore.Tests.Helpers;
 
 namespace mojoPortal.Data.EFCore.Tests.Performance;
