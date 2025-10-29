@@ -108,11 +108,14 @@ public class CommentEntityConfiguration : IEntityTypeConfiguration<CommentEntity
             .IsRequired(false); // Optional field
 
         // Self-referencing relationship: Parent-Children hierarchy
+        // Note: ParentGuid is required but can point to Guid.Empty for root-level comments
+        // We configure the relationship as optional to allow root comments without a parent
         builder.HasOne(e => e.Parent)
             .WithMany(e => e.Children)
             .HasForeignKey(e => e.ParentGuid)
             .HasPrincipalKey(e => e.Id)
-            .OnDelete(DeleteBehavior.Restrict); // Prevent cascade delete, handle manually
+            .OnDelete(DeleteBehavior.Restrict) // Prevent cascade delete, handle manually
+            .IsRequired(false); // Allow root comments with ParentGuid = Guid.Empty
 
         // Performance indexes
         // Index on ContentGuid for retrieving all comments for a specific content item
